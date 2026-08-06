@@ -1,0 +1,4 @@
+interface:
+  display_name: "Hermes + Codex + Feishu Setup"
+  short_description: "Safely deploy and verify Hermes with Codex and Feishu"
+  default_prompt: "Use $setup-hermes-codex-feishu to deploy Hermes, connect OpenAI Codex and Feishu, and verify the complete message path."

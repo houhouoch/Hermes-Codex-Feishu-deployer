@@ -1,0 +1,27 @@
+# Local credentials and runtime state
+.env
+*.env
+*.bak
+auth.json
+config.json
+state.db
+gateway_state.json
+sessions/
+logs/
+
+# Authorization artifacts
+*qr*.png
+*device-code*
+feishu-import.md
+
+# Local reports and editor state
+diagnostic-report*.txt
+diagnostic-report*.json
+.vscode/
+.idea/
+
+# Common generated files
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

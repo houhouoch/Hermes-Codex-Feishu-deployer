@@ -2,7 +2,7 @@
 
 ## Never commit credentials
 
-Do not commit Hermes `.env`, Codex authentication files, lark-cli configuration, Feishu App Secret, access/refresh tokens, Open IDs, chat IDs, device codes, QR images, session databases, gateway state, or raw logs.
+Do not commit Hermes `.env`, Codex authentication files such as `.codex/auth.json`, lark-cli configuration, Feishu App Secret, access/refresh tokens, Open IDs, chat IDs, device codes, QR images, session databases, gateway state, or raw logs.
 
 Raw Hermes logs can contain temporary Feishu WebSocket query parameters such as `access_key` and `ticket`. Share only reports produced by the repository's redacted diagnostic script.
 

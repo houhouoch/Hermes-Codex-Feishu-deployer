@@ -11,11 +11,21 @@ function Get-CommandVersion {
 
     $command = Get-Command $Name -ErrorAction SilentlyContinue
     if (-not $command) {
-        return [pscustomobject]@{ Name = $Name; Installed = $false; Version = $null }
+        return [pscustomobject]@{ Name = $Name; Installed = $false; Runnable = $false; Version = $null }
     }
 
-    $text = (& $command.Source @Arguments 2>&1 | Select-Object -First 1) -as [string]
-    [pscustomobject]@{ Name = $Name; Installed = $true; Version = $text.Trim() }
+    try {
+        $global:LASTEXITCODE = 0
+        $text = (& $command.Source @Arguments 2>&1 | Select-Object -First 1) -as [string]
+        [pscustomobject]@{
+            Name = $Name
+            Installed = $true
+            Runnable = ($LASTEXITCODE -eq 0)
+            Version = if ($text) { $text.Trim() } else { $null }
+        }
+    } catch {
+        [pscustomobject]@{ Name = $Name; Installed = $true; Runnable = $false; Version = $null }
+    }
 }
 
 $results = @(
@@ -24,11 +34,24 @@ $results = @(
     Get-CommandVersion -Name 'hermes'
     Get-CommandVersion -Name 'node'
     Get-CommandVersion -Name 'npm'
+    Get-CommandVersion -Name 'codex'
     Get-CommandVersion -Name 'lark-cli'
     Get-CommandVersion -Name 'uv'
     Get-CommandVersion -Name 'rg'
     Get-CommandVersion -Name 'ffmpeg'
 )
+
+$codexAppServerAvailable = $false
+$codexCommand = Get-Command codex -ErrorAction SilentlyContinue
+if ($codexCommand) {
+    try {
+        $global:LASTEXITCODE = 0
+        & $codexCommand.Source app-server --help *> $null
+        $codexAppServerAvailable = ($LASTEXITCODE -eq 0)
+    } catch {
+        $codexAppServerAvailable = $false
+    }
+}
 
 $hermesHome = Join-Path $env:LOCALAPPDATA 'hermes'
 $envPath = Join-Path $hermesHome '.env'
@@ -47,6 +70,7 @@ if (Test-Path -LiteralPath $envPath) {
     HermesHomeExists = Test-Path -LiteralPath $hermesHome
     HermesEnvExists = Test-Path -LiteralPath $envPath
     HermesConfigExists = Test-Path -LiteralPath $configPath
+    CodexAppServerAvailable = $codexAppServerAvailable
     ConfiguredKeys = @($configuredKeys)
     Commands = $results
 } | ConvertTo-Json -Depth 5

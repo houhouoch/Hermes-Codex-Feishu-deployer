@@ -18,6 +18,25 @@ function Invoke-SafeText {
 
 $hermesVersion = Invoke-SafeText { hermes --version }
 $gatewayStatus = Invoke-SafeText { hermes gateway status }
+$codexSummary = [ordered]@{
+    Available = $false
+    VersionDetected = $false
+    AppServerAvailable = $false
+    LoggedIn = $false
+    HermesRuntimeConfigured = $false
+    HermesRuntimeCanLaunchCli = $false
+}
+
+$codexCommand = Get-Command codex -ErrorAction SilentlyContinue
+if ($codexCommand) {
+    $codexSummary.Available = $true
+    $codexVersion = Invoke-SafeText { & $codexCommand.Source --version }
+    $codexSummary.VersionDetected = [bool]$codexVersion
+    $appServerHelp = Invoke-SafeText { & $codexCommand.Source app-server --help }
+    $codexSummary.AppServerAvailable = $appServerHelp -match 'Codex App Server|Usage: codex app-server'
+    $loginStatus = Invoke-SafeText { & $codexCommand.Source login status }
+    $codexSummary.LoggedIn = $loginStatus -match 'Logged in'
+}
 $larkSummary = [ordered]@{
     Available = $false
     Verified = $false
@@ -74,11 +93,24 @@ if (Test-Path -LiteralPath $agentLog) {
 
 $proxyListening = $null
 $envPath = Join-Path $hermesHome '.env'
+$configPath = Join-Path $hermesHome 'config.yaml'
 $configuredKeys = @()
 if (Test-Path -LiteralPath $envPath) {
     $configuredKeys = Get-Content -LiteralPath $envPath |
         Where-Object { $_ -match '^(FEISHU_APP_ID|FEISHU_APP_SECRET|FEISHU_CONNECTION_MODE|HTTPS_PROXY|NO_PROXY)=' } |
         ForEach-Object { ($_ -split '=', 2)[0] }
+}
+
+if (Test-Path -LiteralPath $configPath) {
+    $codexSummary.HermesRuntimeConfigured = [bool](Select-String -LiteralPath $configPath -Pattern '^\s*openai_runtime:\s*codex_app_server\s*$' -Quiet)
+}
+
+$hermesPython = Join-Path $hermesHome 'hermes-agent\venv\Scripts\python.exe'
+if (Test-Path -LiteralPath $hermesPython) {
+    $probe = Invoke-SafeText {
+        & $hermesPython -c 'from agent.transports.codex_app_server import check_codex_binary; print(check_codex_binary())'
+    }
+    $codexSummary.HermesRuntimeCanLaunchCli = $probe -match '^\(True,'
 }
 
 [pscustomobject]@{
@@ -90,6 +122,7 @@ if (Test-Path -LiteralPath $envPath) {
         DataDirectoryExists = Test-Path -LiteralPath $hermesHome
         ConfiguredKeys = @($configuredKeys)
     }
+    CodexCli = $codexSummary
     LarkCli = $larkSummary
     RecentEvents = $events
 } | ConvertTo-Json -Depth 6

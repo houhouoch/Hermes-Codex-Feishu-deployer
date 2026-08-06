@@ -24,6 +24,18 @@ lark-cli auth logout --json
 lark-cli config remove
 ```
 
+## 撤销并卸载独立 Codex CLI
+
+先让 Hermes 切换离开 `codex_app_server` runtime，或停止 Hermes/Gateway，避免卸载时仍有 CLI 子进程占用文件。然后执行：
+
+```powershell
+codex logout
+npm uninstall -g @openai/codex
+Get-Command codex -ErrorAction SilentlyContinue
+```
+
+`codex logout` 只撤销本机 Codex CLI 登录。不要直接递归删除整个 `~/.codex`：其中还可能包含其他 Codex 客户端的配置、会话和用户文件。只有用户明确要求彻底清理、确认了精确目录及影响范围后，才处理残留目录。
+
 ## 恢复 Hermes 配置
 
 部署 Agent 应在修改 `.env` 前创建带时间戳的备份。恢复时：

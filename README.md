@@ -1,13 +1,13 @@
 # Hermes + OpenAI Codex + 飞书部署指南
 
-这是一套面向 Windows 10/11 的可复用部署流程，用于连接以下三条能力链：
+这是一套面向 Windows 10/11 的可复用部署流程。基础部署只需要第一条链路；后两条是按需启用的扩展能力：
 
 ```text
-飞书消息 <-> Hermes Gateway <-> OpenAI Codex（ChatGPT OAuth）
+飞书消息 <-> Hermes Gateway <-> Hermes 原生工具循环 <-> OpenAI Codex（ChatGPT OAuth）
 
-Hermes <-> Codex CLI App Server <-> 本机终端、文件与 Git
+[可选验证] Hermes <-> Codex CLI App Server
 
-Codex / 其他 Agent <-> lark-cli <-> 飞书 OpenAPI
+[可选扩展] Codex / 其他 Agent <-> lark-cli <-> 飞书 OpenAPI
 ```
 
 仓库同时包含给人阅读的教程、可由 Codex 等 Agent 调用的 Skill，以及不会输出密钥的检查和诊断脚本。
@@ -19,7 +19,8 @@ Codex / 其他 Agent <-> lark-cli <-> 飞书 OpenAPI
 
 - Windows 10/11 原生环境。
 - Hermes Agent 使用 OpenAI Codex 作为模型提供方。
-- 可选启用独立 Codex CLI 的 `codex_app_server` runtime，让 Hermes 通过本机 Codex 执行终端、文件和 Git 操作。
+- 日常飞书会话使用 Hermes 默认的 `auto` runtime，由 Hermes 原生工具与审批流程执行终端和文件操作。
+- 可选安装独立 Codex CLI，并临时启用 `codex_app_server` 验证 App Server；验证后必须恢复 `auto`。
 - 飞书机器人通过 WebSocket 与 Hermes 收发消息。
 - 可选安装 lark-cli，让 Agent 使用文档、日历、任务、云盘、消息等飞书 OpenAPI。
 
@@ -35,11 +36,25 @@ skills/setup-hermes-codex-feishu
 
 Agent 必须分阶段工作：先只读检查，再说明缺失项；下载、环境变量、凭据写入和后台服务安装必须分别征得用户确认。
 
+从 GitHub 开始时，先克隆并在 Agent 中打开仓库目录：
+
+```powershell
+git clone https://github.com/houhouoch/Hermes-Codex-Feishu-deployer.git
+Set-Location .\Hermes-Codex-Feishu-deployer
+```
+
+然后复制 [DEPLOY_PROMPT.md](DEPLOY_PROMPT.md) 的完整代码块。部署完成后，飞书中的日常消息链路应保持为：
+
+```text
+/codex-runtime
+openai_runtime: auto
+```
+
 ## 手动部署
 
 ### 1. 只读检查
 
-在 PowerShell 7 中运行：
+在 Windows PowerShell 5.1 或 PowerShell 7 中运行：
 
 ```powershell
 Set-ExecutionPolicy -Scope Process Bypass
@@ -71,9 +86,11 @@ hermes doctor
 
 官方参考：[Hermes Windows Native Guide](https://hermes-agent.nousresearch.com/docs/user-guide/windows-native)。
 
-### 3. 安装并登录独立 Codex CLI
+### 3. 可选：安装并验证独立 Codex CLI
 
-Hermes 的 `openai-codex` OAuth 模型连接和本机 Codex CLI 是两层能力：前者可以让 Hermes 调用模型；只有安装独立 CLI，才能启用 `/codex-runtime codex_app_server`，把终端、文件和 Git 操作交给本机 Codex App Server。
+基础飞书聊天和 Hermes 原生工具不需要独立 Codex CLI。只有需要在本机直接运行 `codex`，或验证 `/codex-runtime codex_app_server` 时才执行本节。
+
+Hermes 的 `openai-codex` OAuth 模型连接和本机 Codex CLI 是两层独立能力：前者让 Hermes 调用模型；后者提供可选的 Codex App Server runtime，因此可能需要分别完成两次登录。独立 CLI 登录前，也要先按第 4 节截图确认设备码授权开关。
 
 确认允许 npm 下载和全局安装后执行：
 
@@ -103,7 +120,11 @@ codex login --device-auth
 
 ### 4. 授权 Hermes 使用 OpenAI Codex
 
-先在 ChatGPT 的 Codex 安全设置中开启设备代码授权。不同账户或客户端的设置入口名称可能变化；如果授权页明确提示设备代码授权被禁用，应先处理该设置，不要重复生成无效设备码。
+先在 ChatGPT/Codex 的安全设置中确认 **Enable device code authorization for Codex** 已开启。该开关同时影响独立 Codex CLI 的 `codex login --device-auth` 和 Hermes 的 `hermes auth add openai-codex` 设备授权；如果未开启，反复生成新设备码也无法完成登录。
+
+![Codex 设备码授权开关应处于开启状态](docs/images/codex-security-toggle.png)
+
+界面文字和入口可能随客户端版本变化，以当前页面实际显示为准。截图中不包含设备码或账号凭据。如果授权页明确提示设备代码授权被禁用，应先处理该设置，不要重复生成无效设备码。
 
 然后运行：
 
@@ -128,7 +149,7 @@ hermes model
 
 先完成一次本地对话。只有本地 Hermes 能正常回复后，才继续配置飞书。
 
-在 Hermes 中启用并核验本机 Codex App Server：
+如果执行了第 3 节，可在本地 Hermes 会话中临时启用并核验 Codex App Server：
 
 ```text
 /codex-runtime codex_app_server
@@ -142,7 +163,16 @@ openai_runtime: codex_app_server
 codex CLI: OK <VERSION>
 ```
 
-如果状态仍来自修复前的旧进程，应退出并重新打开 Hermes；Gateway 场景还需要重启 Gateway。
+完成一次真实回复或临时文件创建、读取、删除测试后，必须立即恢复 Hermes 默认 runtime：
+
+```text
+/codex-runtime auto
+/codex-runtime
+```
+
+确认输出包含 `openai_runtime: auto` 后再配置飞书。`codex_app_server` 只用于独立 CLI 验证，不适合作为本教程中 Gateway 的长期默认值：当前 Hermes 版本的 Gateway 无法可靠展示 Codex App Server 发起的命令审批，默认可能直接拒绝下载、安装或文件修改。
+
+如果跳过第 3 节，也应执行一次 `/codex-runtime auto`，确保旧配置不会影响后续飞书会话。runtime 切换会持久化并让下一条消息使用新运行时；`/new` 只在希望清空旧对话上下文时才需要。
 
 ### 5. 绑定飞书机器人
 
@@ -161,13 +191,18 @@ hermes gateway setup
 推荐安全默认值：
 
 - 连接模式使用 `websocket`，无需暴露公网 Webhook。
-- 私聊只允许绑定用户。
-- 群聊使用 allowlist，并要求 `@机器人`。
+- 私聊选择 `Use DM pairing approval`，不要选择允许所有私聊用户。
+- 群聊选择仅在 `@机器人` 时回复；若当前版本支持独立群 allowlist，再同时启用。
+- 首次配置不知道 Home chat ID 时留空，连接成功后在目标会话发送机器人提示的 home 命令。
 - 不要把拥有用户级权限的机器人随意加入公共群。
+
+首次私聊时，机器人可能返回配对码和一条 `hermes pairing approve ...` 命令。只在机器人所有者的本机终端执行机器人显示的完整命令，不要把配对码发到公开群、Issue、日志摘录或教程截图。配对完成后重新发送消息，再执行 `/sethome`（部分版本为 `/set-home`）。
 
 官方参考：[Hermes Feishu/Lark Setup](https://hermes-agent.nousresearch.com/docs/user-guide/messaging/feishu)。
 
-### 6. 安装并绑定 lark-cli
+### 6. 可选：安装并绑定 lark-cli
+
+普通飞书聊天不需要 lark-cli。只有需要 Agent 代表机器人或用户访问飞书文档、日历、任务、云盘、消息等 OpenAPI 时才执行本节。
 
 确认允许 npm 下载和全局安装后，运行官方安装命令：
 
@@ -180,7 +215,7 @@ lark-cli config bind --source hermes --identity user-default --lang zh_cn
 授权分为两种模式：
 
 ```powershell
-# 推荐：常用权限
+# 官方推荐权限预设；授权前仍需检查实际 scope
 lark-cli auth login --recommend
 
 # 高权限：全部业务域，必须明确确认风险
@@ -200,7 +235,7 @@ lark-cli auth status --json --verify
 lark-cli whoami
 ```
 
-`user-default` 可以代表用户操作文档、消息、日历、任务和云盘。公开部署默认应使用 `--recommend`；只有用户明确要求全部能力时才使用 `--domain all`。
+`user-default` 可以代表用户操作文档、消息、日历、任务和云盘。`--recommend` 是官方推荐预设，不等于最小权限；应先检查授权页面列出的 scope。只有用户明确要求全部能力时才使用 `--domain all`。
 
 官方参考：[lark-cli](https://github.com/larksuite/cli)。
 
@@ -219,11 +254,20 @@ NO_PROXY=feishu.cn,larksuite.com
 
 ### 8. 前台验证完整链路
 
+开始前先确认飞书会话处于 Hermes 默认 runtime：
+
+```text
+/codex-runtime auto
+/codex-runtime
+```
+
+必须看到 `openai_runtime: auto`。如果刚从 App Server 切回，下一条消息会自动使用新运行时。
+
 ```powershell
 hermes gateway run
 ```
 
-在飞书机器人私聊中发送：
+若尚未设置 home channel，在飞书机器人私聊中发送：
 
 ```text
 /sethome
@@ -240,16 +284,23 @@ hermes gateway run
 成功必须同时满足：
 
 1. 飞书消息进入 Hermes 日志。
-2. `/codex-runtime` 显示 `codex_app_server` 且 CLI 状态为 `OK`。
-3. Hermes 通过 Codex App Server 完成一次真实响应或文件操作。
+2. `/codex-runtime` 显示 `openai_runtime: auto`。
+3. Hermes 完成一次真实响应。
 4. Hermes 记录飞书出站发送。
 5. 飞书客户端实际收到回复。
 
-推荐追加一个不留文件的 CLI 验证任务：
+随后追加一个不留文件的 Hermes 原生工具验证任务：
 
 ```text
-请执行 codex --version；然后在当前目录创建 codex_cli_test.txt，写入“Codex CLI 文件操作成功”，读取确认后删除。最后只回复版本号以及创建、读取、删除是否成功。
+请在当前目录创建 hermes_gateway_test.txt，写入“Hermes Gateway 文件操作成功”，读取确认后删除。最后只回复创建、读取、删除是否成功。
 ```
+
+这里有两层确认，不能互相替代：
+
+1. 普通聊天中的“确认继续”，只表示同意模型给出的方案。
+2. 命令真正执行时出现的 Hermes 工具审批，必须点击飞书审批卡片，或在存在待审批操作时发送一条独立的纯文本 `/approve`。
+
+不要把 `/approve` 放进代码块或引用回复中，也不要把 `/yolo` 作为公开教程的默认设置。若仍显示“用户拒绝”，先确认 runtime 是 `auto`；不要反复发送 `/approve` 或重新安装下载工具。
 
 ### 9. 安装后台自启动
 
@@ -260,7 +311,7 @@ hermes gateway install
 hermes gateway status
 ```
 
-Windows 允许管理员提权时可使用计划任务；拒绝 UAC 时 Hermes 可能回退到当前用户的 Startup 文件夹。两者都应以 `hermes gateway status` 的实际输出为准。
+Windows 允许管理员提权时可使用计划任务；拒绝 UAC 时 Hermes 可能回退到当前用户的 Startup 文件夹。Startup 登录项只有用户登录后才启动，不等同于系统服务。两者都应以 `hermes gateway status` 的实际输出为准，并在重新登录或重启后发送一条真实飞书消息复验。
 
 维护命令：
 
@@ -279,6 +330,18 @@ hermes gateway uninstall
 ```
 
 脚本只输出布尔状态、版本和脱敏后的近期事件，不打印 `.env` 值、用户标识、聊天 ID 或 WebSocket 凭据。
+
+## 可选媒体任务：yt-dlp 与 Whisper
+
+Hermes 基础部署不自动安装 yt-dlp、Whisper 或语音模型。只有用户明确需要视频下载或转录时，才单独检查并安装：
+
+```powershell
+Get-Command yt-dlp -ErrorAction SilentlyContinue
+Get-Command ffmpeg -ErrorAction SilentlyContinue
+Get-Command whisper -ErrorAction SilentlyContinue
+```
+
+安装这些组件、修改 PATH、下载语音模型和访问外部媒体链接都需要各自的授权与网络条件。不要为了完成基础聊天部署而预装大型模型，也不要把 Hermes 自带的 Python 环境当作通用依赖环境随意修改。
 
 ## 故障处理与回滚
 

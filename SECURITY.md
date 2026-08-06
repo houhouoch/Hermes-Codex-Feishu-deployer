@@ -8,7 +8,9 @@ Raw Hermes logs can contain temporary Feishu WebSocket query parameters such as 
 
 ## Permission model
 
-Hermes bot permissions and lark-cli user permissions are separate. `user-default` with all business domains can act on behalf of the signed-in user across messages, documents, calendar, tasks, mail, Drive and other services. Prefer recommended or domain-scoped authorization. Keep the bot private and use allowlists.
+Hermes bot permissions and lark-cli user permissions are separate. `user-default` with all business domains can act on behalf of the signed-in user across messages, documents, calendar, tasks, mail, Drive and other services. The `--recommend` preset can still request many scopes and is not guaranteed least privilege; review the actual authorization page and prefer a narrower domain when practical. Keep the bot private, use DM pairing approval, require group mentions, and enable a separate group allowlist when the installed Hermes version supports it.
+
+Keep the Gateway on `/codex-runtime auto` for remote tool use so Hermes can surface its normal approval flow. Do not use `/yolo` as a default workaround for approval-routing failures. Authorization URLs, QR codes, device codes and pairing codes may be shown only to the intended user during the live private step and must never be committed, logged, quoted in a public issue or repeated in a final handoff.
 
 ## Reporting a vulnerability
 

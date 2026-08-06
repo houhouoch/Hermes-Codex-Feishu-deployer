@@ -32,6 +32,15 @@ hermes gateway restart
 
 成功状态必须同时包含 `openai_runtime: codex_app_server` 与 `codex CLI: OK <VERSION>`。
 
+完成本地验证后立即恢复：
+
+```text
+/codex-runtime auto
+/codex-runtime
+```
+
+确认 `openai_runtime: auto` 后再测试飞书。Windows launcher 问题只影响可选 App Server，不影响默认 Hermes 工具路径。
+
 如果 PowerShell 成功、重启后 Hermes 仍失败，用 Hermes 自己的 Python 复现命令解析：
 
 ```powershell
@@ -60,6 +69,44 @@ codex app-server --help
 ## `openai_runtime` 已启用但 CLI unavailable
 
 这表示配置已经写成 `codex_app_server`，不代表当前进程能启动 CLI。先检查 `codex --version`，再完整重启 Hermes 和 Gateway。状态栏的运行时长若仍是修复前的长会话，说明操作的还是旧进程。
+
+## 飞书执行命令时反复显示“用户拒绝”
+
+先发送：
+
+```text
+/codex-runtime
+```
+
+若显示 `codex_app_server`，问题通常不是 yt-dlp、PowerShell 或下载地址，而是 Gateway 无法展示 Codex App Server 发起的审批，请求被默认拒绝。执行：
+
+```text
+/codex-runtime auto
+/codex-runtime
+```
+
+确认 `openai_runtime: auto` 后重新发送任务。模型先说明计划时，普通“确认”只代表同意方案；等真正的 Hermes 工具审批出现后，再点击飞书审批卡片，或发送一条独立的纯文本 `/approve`。
+
+以下写法不会完成审批：
+
+- 把 `/approve` 放进代码块。
+- 引用上一条消息后附带 `/approve`。
+- 在没有待审批请求时提前发送 `/approve`。
+- 只发送普通“确认”，却没有处理后续工具审批。
+
+不要把 `/yolo` 作为默认解决办法。
+
+## 检查脚本与实际安装状态不一致
+
+长时间运行的终端或桌面客户端可能没有新 PATH。先重新打开终端；仍不一致时，使用标准安装路径只读验证：
+
+```powershell
+$hermesExe = Join-Path $env:LOCALAPPDATA 'hermes\hermes-agent\venv\Scripts\hermes.exe'
+& $hermesExe --version
+& $hermesExe gateway status
+```
+
+Windows PowerShell 还可能优先选择 npm 的 `codex.ps1` 或 `lark-cli.ps1`，并因执行策略阻止它，而相同目录的 `.cmd` 可以运行。使用 `Get-Command <name> -All` 查看全部候选；不要看到第一个启动器失败就卸载软件。
 
 ## 设备码页面无法继续
 
@@ -109,7 +156,11 @@ NO_PROXY=feishu.cn,larksuite.com
 
 ## No home channel
 
-在希望接收定时任务和跨平台消息的飞书会话中执行机器人提示的 home 命令。实测版本使用 `/sethome`，部分文档版本可能写作 `/set-home`。
+首次 Gateway setup 不知道 Home chat ID 时可以留空。在希望接收定时任务和跨平台消息的飞书会话中执行机器人提示的 home 命令。实测版本使用 `/sethome`，部分文档版本可能写作 `/set-home`。
+
+## 私聊返回 pairing code
+
+这是 DM pairing approval 的正常安全流程，不是连接失败。机器人所有者应在本机终端执行机器人显示的完整 `hermes pairing approve ...` 命令，然后重新发送消息。不要把配对码复制到公开群、Issue、教程截图或诊断报告。
 
 ## Gateway 显示 stale state
 
@@ -128,6 +179,8 @@ hermes gateway status
 ```powershell
 hermes gateway install
 ```
+
+如果实际安装类型是 Startup 登录项，它只会在当前用户登录后启动，不是未登录状态也运行的系统服务。重新登录或重启后必须发送一条真实飞书消息复验。
 
 ## lark-cli 显示 needs_refresh
 
